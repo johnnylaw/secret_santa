@@ -1,0 +1,35 @@
+# Fly.io deployment config. Deploy with: fly deploy
+app = "secret-santa-ford"
+primary_region = "sjc"
+
+# The SQLite database lives on this volume (see config/database.yml).
+# A volume attaches to exactly one machine, so this app runs as a single machine.
+[mounts]
+  source = "storage"
+  destination = "/rails/storage"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  # Sleep when nobody is using the app and wake on the next request,
+  # so the machine only bills for the minutes it is actually awake.
+  auto_stop_machines = "suspend"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "30s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/up"
+
+    # Rails' force_ssl redirects plain-HTTP requests; this header makes the
+    # internal health check look like it arrived over HTTPS.
+    [http_service.checks.headers]
+      X-Forwarded-Proto = "https"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

@@ -1,5 +1,14 @@
 #!/bin/bash -e
 
+# The SQLite database lives in /rails/storage, which is a mounted volume in
+# production. Volumes mount owned by root, so when started as root, hand the
+# directory to the rails user and re-run this script as that user.
+if [ "$(id -u)" = "0" ]; then
+  chown -R rails:rails /rails/storage
+  export HOME=/home/rails
+  exec setpriv --reuid=rails --regid=rails --init-groups "${0}" "${@}"
+fi
+
 # If running the rails server then create or migrate existing database
 if [ "${1}" == "./bin/rails" ] && [ "${2}" == "server" ]; then
   ./bin/rails db:prepare

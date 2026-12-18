@@ -11,14 +11,11 @@
 # It's strongly recommended that you check this file into your version control system.
 
 ActiveRecord::Schema[7.1].define(version: 2025_12_17_052555) do
-  # These are extensions that must be enabled in order to support this database
-  enable_extension "plpgsql"
-
   create_table "santas", force: :cascade do |t|
-    t.uuid "permalink", null: false
+    t.string "permalink", null: false
     t.string "name", null: false
-    t.bigint "recipient_id"
-    t.bigint "banned_recipient_id"
+    t.integer "recipient_id"
+    t.integer "banned_recipient_id"
     t.text "preferences", default: "", null: false
     t.string "pronoun", default: "", null: false
     t.index ["banned_recipient_id"], name: "index_santas_on_banned_recipient_id"
