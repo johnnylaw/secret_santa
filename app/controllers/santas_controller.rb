@@ -5,10 +5,17 @@ class SantasController < ApplicationController
 
   def update
     @santa = Santa.find_by(permalink: params[:permalink])
-    if @santa.update(preferences: params[:santa][:preferences])
-      redirect_to action: :show, permalink: @santa.permalink, notice: 'Preferences updated successfully.'
+    if @santa.update(wishlist: wishlist_params)
+      redirect_to action: :show, permalink: @santa.permalink, notice: 'Wishlist updated successfully.'
     else
-      render :show
+      render :show, status: 422
     end
+  end
+
+  private
+
+  # A list of { name, link } rows from the form. Empty when every row was removed.
+  def wishlist_params
+    params.fetch(:santa, {}).permit(wishlist: [:name, :link])[:wishlist] || []
   end
 end
