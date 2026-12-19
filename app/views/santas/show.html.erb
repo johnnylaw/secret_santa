@@ -8,6 +8,12 @@
       Welcome, <%= @santa.name %>.
     </p>
 
+    <p class="p-cloud">
+      Your list currently has <%= pluralize(@santa.wishlist.size, "item") %>.
+      <br />
+      <%= link_to "Work on your list", "/#{@santa.permalink}/wishlist", class: "work-on-list", data: { turbo: false } %>
+    </p>
+
     <% if @santa.recipient %>
       <p class="p-cloud" style="font-size: 1.4rem; margin-bottom: 0; text-align: center;">
         Please get a gift for
@@ -68,51 +74,8 @@
         </p>
       </div>
     <% end %>
-
-    <p class="p-cloud">Please take a moment to share anything that could help Santa find the perfect gift for you...</p>
-
-    <%= form_with model: @santa, url: "/#{@santa.permalink}", method: :post, id: "wishlist-form", html: { oninput: "enableWishlistSubmit()" } do |form| %>
-      <% if @santa.errors.any? %>
-        <div class="wishlist-errors" role="alert">
-          <% @santa.errors.full_messages.each do |message| %>
-            <div><%= message %></div>
-          <% end %>
-        </div>
-      <% end %>
-
-      <%# The saved gift ideas, plus one blank row ready to type into. %>
-      <div id="wishlist-items">
-        <%= render partial: "wishlist_item", collection: @santa.wishlist + [{}], as: :item %>
-      </div>
-
-      <button type="button" class="add-wishlist-item" onclick="addWishlistItem()">+ Add another gift idea</button>
-
-      <%= form.submit "Tell Santa what you want!", class: "submit-button", disabled: @santa.errors.empty? %>
-    <% end %>
-
-    <%# A blank row for the plus button to copy. %>
-    <template id="wishlist-item-template">
-      <%= render "wishlist_item", item: {} %>
-    </template>
   </div>
 </div>
-
-<script>
-  window.enableWishlistSubmit = () => {
-    document.querySelector('#wishlist-form input[type=submit]').disabled = false;
-  }
-
-  window.addWishlistItem = () => {
-    const items = document.getElementById('wishlist-items');
-    items.appendChild(document.getElementById('wishlist-item-template').content.cloneNode(true));
-    items.lastElementChild.querySelector('.wishlist-name').focus();
-  }
-
-  window.removeWishlistItem = (button) => {
-    button.closest('.wishlist-item').remove();
-    enableWishlistSubmit();
-  }
-</script>
 
 <% if @santa.recipient %>
   <script>
@@ -126,132 +89,17 @@
 <% end %>
 
 <style>
-  p {
-    font-size: 1.2rem;
-    text-align: center;
-  }
-  .p-cloud {
-    --sx: 3.0;              /* >1 = wider ellipse, tune for your 8:1 look */
-    --blur: 12px;
-
-    position: relative;
+  .work-on-list {
     display: inline-block;
-    padding: 1rem 4rem;
-    margin: -0.5rem -3rem;
-    z-index: 0;
-  }
-
-  .p-cloud::before {
-    content: "";
-    position: absolute;
-    inset: -26px;
-    z-index: -1;
-    pointer-events: none;
-
-    background: radial-gradient(
-      closest-side,
-      rgba(255,255,255,0.9) 0%,
-      rgba(255,255,255,0.9) 50%,
-      rgba(255,255,255,0.8) 90%,
-      rgba(255,255,255,0.00) 100%
-    );
-
-    /* the trick: stretch the “cloud” horizontally */
-    transform: scaleX(var(--sx));
-    transform-origin: center;
-
-    /* and compensate so it still *covers* the same area visually */
-    /* (we counter-scale by making it narrower before scaling) */
-    width: calc(100% / var(--sx));
-    left: calc((100% - (100% / var(--sx))) / 2);
-
-    filter: blur(var(--blur));
-    border-radius: 999px;
-  }
-
-  #wishlist-items {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    width: 100%;
-  }
-  /* At every screen size: name and remove button on one line, link on the next. */
-  .wishlist-item {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 6px 8px;
-    align-items: center;
-    padding: 10px;
-    background-color: rgba(255, 255, 255, 0.85);
-    border: 1px solid #ccc;
-    border-radius: 16px;
-  }
-  .wishlist-item input {
-    width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
-    padding: 10px;
-    font-size: 16px;
-    font-family: 'Arial', sans-serif;
-    background-color: #fff;
-    border: 1px solid #ccc;
-    border-radius: 10px;
-  }
-  .wishlist-name {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .wishlist-link {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-  .remove-wishlist-item {
-    grid-column: 2;
-    grid-row: 1;
-    width: 2.25rem;
-    height: 2.25rem;
-    padding: 0;
-    font-size: 1.5rem;
-    line-height: 1;
-    color: #666;
-    background: transparent;
-    border: none;
-    border-radius: 50%;
-    cursor: pointer;
-  }
-  .add-wishlist-item {
-    padding: 0.6rem 1.25rem;
-    font-size: 1.05rem;
-    font-weight: bold;
-    color: #0a4a07;
-    background-color: rgba(255, 255, 255, 0.85);
-    border: 2px dashed #0a4a07;
-    border-radius: 16px;
-    cursor: pointer;
-  }
-  .wishlist-errors {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 10px 14px;
-    font-size: 1rem;
-    color: #8a1f1f;
-    background-color: #fff3f3;
-    border: 2px solid #ff6060;
-    border-radius: 16px;
-  }
-  .submit-button {
-    margin: 0px auto;
-    padding: 1rem 2rem;
+    margin-top: 0.75rem;
+    padding: 0.6rem 1.5rem;
     background-color: #bbffdb;
     border: 2px solid #ff6060;
-    font-size: 1.3rem;
+    border-radius: 16px;
+    font-size: 1.1rem;
     font-weight: bold;
     color: #0a4a07;
-    border-radius: 16px;
-    cursor: pointer;
-  }
-  .submit-button:disabled {
-    opacity: 0;
+    text-decoration: none;
   }
   #gift-value {
     margin-bottom: 2rem;
@@ -274,34 +122,5 @@
   }
   #giftee-wishlist li + li {
     margin-top: 0.4rem;
-  }
-  form {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    gap: 1.25rem;
-  }
-  .scroll-container {
-    height: 100vh;
-    overflow-y: auto;
-    width: 100vw;
-    overscroll-behavior: none;
-    overflow-x: hidden;
-  }
-
-  .container {
-    width: 600px;
-    max-width: 90%;
-    /* min-height rather than height: a long list grows the page instead of being cut off at the top. */
-    min-height: 100%;
-    margin: 0 auto;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-direction: column;
-    padding: 40px 0;
-    font-family: 'Arial', sans-serif;
   }
 </style>

@@ -1,0 +1,294 @@
+<div class="scroll-container">
+  <div class="container">
+    <p class="p-cloud">
+      <%= link_to "← Back", "/#{@santa.permalink}", id: "wishlist-back", class: "back-link", data: { turbo: false } %>
+    </p>
+
+    <p class="p-cloud">Please take a moment to share anything that could help Santa find the perfect gift for you...</p>
+
+    <%# There is no save button: the script below posts this form in the background. %>
+    <%= form_with model: @santa, url: "/#{@santa.permalink}", method: :post, id: "wishlist-form" do |form| %>
+      <%# The saved gift ideas, plus one blank row ready to type into. %>
+      <div id="wishlist-items">
+        <%= render partial: "wishlist_item", collection: @santa.wishlist + [{}], as: :item %>
+      </div>
+
+      <button type="button" class="add-wishlist-item" onclick="addWishlistItem()">+ Add another gift idea</button>
+    <% end %>
+
+    <%# A blank row for the plus button to copy. %>
+    <template id="wishlist-item-template">
+      <%= render "wishlist_item", item: {} %>
+    </template>
+  </div>
+</div>
+
+<%# Centered notice: "Saving changes", then "Changes saved". %>
+<div id="wishlist-modal" role="status" hidden>
+  <div class="wishlist-modal-box"></div>
+</div>
+
+<script>
+  (() => {
+    // All in milliseconds.
+    const SAVE_DELAY = 2500;    // wait after the last typing or paste before saving
+    const SAVED_VISIBLE = 2500; // how long "Changes saved" stays up
+    const SAVED_FADE = 1000;    // then how long it takes to fade out
+
+    const form = document.getElementById('wishlist-form');
+    const back = document.getElementById('wishlist-back');
+    const modal = document.getElementById('wishlist-modal');
+    const modalBox = modal.querySelector('.wishlist-modal-box');
+    let timer = null;
+    let unsaved = false;
+    let latest = 0;
+    let modalTimers = [];
+
+    const closeModal = () => {
+      modalTimers.forEach(clearTimeout);
+      modalTimers = [];
+      modal.hidden = true;
+      modal.style.transition = '';
+      modal.style.opacity = '';
+    };
+
+    const openModal = (message, failed = false) => {
+      closeModal();
+      modalBox.textContent = message;
+      modal.classList.toggle('failed', failed);
+      modal.hidden = false;
+    };
+
+    // "Changes saved" stays up, fades out, then the modal closes.
+    const showSaved = () => {
+      openModal('Changes saved');
+      modalTimers = [
+        setTimeout(() => {
+          modal.style.transition = `opacity ${SAVED_FADE}ms`;
+          modal.style.opacity = '0';
+        }, SAVED_VISIBLE),
+        setTimeout(closeModal, SAVED_VISIBLE + SAVED_FADE),
+      ];
+    };
+
+    // The rows the server keeps, in order: it drops rows where both fields are blank.
+    const filledRows = () => [...form.querySelectorAll('.wishlist-item')].filter((row) =>
+      [...row.querySelectorAll('input')].some((input) => !/^[ \t\n\v\f\r\0]*$/.test(input.value)));
+
+    // A problem is shown inside the row it belongs to, right under its fields.
+    const clearProblem = (row) => {
+      row.classList.remove('has-problem');
+      row.querySelector('.wishlist-item-problem')?.remove();
+    };
+
+    const showProblem = (row, message) => {
+      clearProblem(row);
+      row.classList.add('has-problem');
+      const note = document.createElement('div');
+      note.className = 'wishlist-item-problem';
+      note.setAttribute('role', 'alert');
+      note.textContent = message;
+      row.appendChild(note);
+    };
+
+    // Posts the whole list in the background. Resolves to true if it was saved.
+    const save = () => {
+      clearTimeout(timer);
+      unsaved = false;
+      const request = ++latest;
+      const sentRows = filledRows();
+      openModal('Saving changes');
+
+      return fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form),
+        headers: { Accept: 'application/json' },
+        keepalive: true, // lets the request finish even while the page is being left
+      }).then(async (response) => {
+        const problems = response.status === 422 ? (await response.json()).errors : [];
+        if (request === latest) {
+          form.querySelectorAll('.wishlist-item').forEach(clearProblem);
+          problems.forEach(({ index, message }) => {
+            if (sentRows[index]?.isConnected) showProblem(sentRows[index], `Could not save changes. ${message}`);
+          });
+
+          if (response.ok) {
+            showSaved();
+          } else if (form.querySelector('.wishlist-item-problem')) {
+            closeModal(); // the reason is shown in the row it belongs to
+          } else {
+            openModal('Could not save changes. Something went wrong.', true);
+          }
+        }
+        return response.ok;
+      }).catch(() => {
+        if (request === latest) openModal('Could not save changes. Check your connection, then change something to try again.', true);
+        return false;
+      });
+    };
+
+    // Typing and pasting both arrive as input events; each one restarts the wait.
+    form.addEventListener('input', (event) => {
+      const row = event.target.closest('.wishlist-item');
+      if (row) clearProblem(row);
+      unsaved = true;
+      closeModal(); // typing again dismisses the notice straight away
+      clearTimeout(timer);
+      timer = setTimeout(save, SAVE_DELAY);
+    });
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      save();
+    });
+
+    window.addWishlistItem = () => {
+      const items = document.getElementById('wishlist-items');
+      items.appendChild(document.getElementById('wishlist-item-template').content.cloneNode(true));
+      items.lastElementChild.querySelector('.wishlist-name').focus();
+    };
+
+    // Removing a row saves straight away.
+    window.removeWishlistItem = (button) => {
+      button.closest('.wishlist-item').remove();
+      save();
+    };
+
+    // Leaving during the wait: save first so the last few seconds of typing are kept.
+    back.addEventListener('click', (event) => {
+      if (!unsaved) return;
+      event.preventDefault();
+      save().then((saved) => { if (saved) window.location.href = back.href; });
+    });
+    window.addEventListener('pagehide', () => { if (unsaved) save(); });
+  })();
+</script>
+
+<style>
+  .back-link {
+    color: inherit;
+  }
+  #wishlist-items {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: 100%;
+  }
+  /* At every screen size: wish and remove button on one line, link on the next. */
+  .wishlist-item {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px 8px;
+    align-items: end;
+    padding: 10px;
+    background-color: rgba(255, 255, 255, 0.85);
+    border: 1px solid #ccc;
+    border-radius: 16px;
+  }
+  .wishlist-item input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 10px;
+    font-size: 16px;
+    font-family: 'Arial', sans-serif;
+    background-color: #fff;
+    border: 1px solid #ccc;
+    border-radius: 10px;
+  }
+  /* Each field's label sits above its input. */
+  .wishlist-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.9rem;
+    font-weight: bold;
+    color: #444;
+    text-align: left;
+  }
+  .wishlist-name-field {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .wishlist-link-field {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .remove-wishlist-item {
+    grid-column: 2;
+    grid-row: 1;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    font-size: 1.5rem;
+    line-height: 1;
+    color: #666;
+    background: transparent;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+  /* Why a row could not be saved, shown under that row's fields. */
+  .wishlist-item-problem {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    font-size: 0.95rem;
+    color: #8a1f1f;
+    text-align: left;
+  }
+  .wishlist-item.has-problem {
+    border-color: #ff6060;
+  }
+  .wishlist-item.has-problem .wishlist-link {
+    border-color: #ff6060;
+  }
+  .add-wishlist-item {
+    padding: 0.6rem 1.25rem;
+    font-size: 1.05rem;
+    font-weight: bold;
+    color: #0a4a07;
+    background-color: rgba(255, 255, 255, 0.85);
+    border: 2px dashed #0a4a07;
+    border-radius: 16px;
+    cursor: pointer;
+  }
+  /* Centered notice for saving, over a dark layer that dims the rest of the page.
+     It never blocks typing or tapping. */
+  #wishlist-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    background-color: rgba(0, 0, 0, 0.7);
+  }
+  #wishlist-modal[hidden] {
+    display: none;
+  }
+  .wishlist-modal-box {
+    max-width: 85vw;
+    padding: 1.25rem 2.25rem;
+    font-size: 1.6rem;
+    font-weight: bold;
+    color: #0a4a07;
+    text-align: center;
+    background-color: #fff;
+    border: 2px solid #0a4a07;
+    border-radius: 16px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+  }
+  #wishlist-modal.failed .wishlist-modal-box {
+    color: #8a1f1f;
+    border-color: #ff6060;
+  }
+  form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    gap: 1.25rem;
+  }
+</style>

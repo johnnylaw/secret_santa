@@ -88,11 +88,12 @@ class Santa < ApplicationRecord
   end
 
   # Links are rendered as clickable hrefs, so only real web addresses are allowed.
+  # Each error carries the item's position so the page can point at the right row.
   def wishlist_links_are_web_addresses
-    wishlist.each do |item|
+    wishlist.each_with_index do |item, index|
       next if item["link"].nil? || item["link"].match?(WEB_ADDRESS)
 
-      errors.add(:base, "The link for “#{item['name']}” doesn't look like a web address.")
+      errors.add(:base, "The link for “#{item['name']}” doesn't look like a web address.", index: index)
     end
   end
 end

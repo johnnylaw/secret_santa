@@ -9,5 +9,6 @@ Rails.application.routes.draw do
   # root "posts#index"
 
   get ':permalink', to: 'santas#show'
+  get ':permalink/wishlist', to: 'santas#wishlist'
   post ':permalink', to: 'santas#update'
 end

@@ -28,6 +28,71 @@
           background-size: 100% 100%;
         }
       }
+
+      /* Shared by every santa page. */
+      p {
+        font-size: 1.2rem;
+        text-align: center;
+      }
+      .p-cloud {
+        --sx: 3.0;              /* >1 = wider ellipse, tune for your 8:1 look */
+        --blur: 12px;
+
+        position: relative;
+        display: inline-block;
+        padding: 1rem 4rem;
+        margin: -0.5rem -3rem;
+        z-index: 0;
+      }
+
+      .p-cloud::before {
+        content: "";
+        position: absolute;
+        inset: -26px;
+        z-index: -1;
+        pointer-events: none;
+
+        background: radial-gradient(
+          closest-side,
+          rgba(255,255,255,0.9) 0%,
+          rgba(255,255,255,0.9) 50%,
+          rgba(255,255,255,0.8) 90%,
+          rgba(255,255,255,0.00) 100%
+        );
+
+        /* the trick: stretch the “cloud” horizontally */
+        transform: scaleX(var(--sx));
+        transform-origin: center;
+
+        /* and compensate so it still *covers* the same area visually */
+        /* (we counter-scale by making it narrower before scaling) */
+        width: calc(100% / var(--sx));
+        left: calc((100% - (100% / var(--sx))) / 2);
+
+        filter: blur(var(--blur));
+        border-radius: 999px;
+      }
+      .scroll-container {
+        height: 100vh;
+        overflow-y: auto;
+        width: 100vw;
+        overscroll-behavior: none;
+        overflow-x: hidden;
+      }
+
+      .container {
+        width: 600px;
+        max-width: 90%;
+        /* min-height rather than height: a long list grows the page instead of being cut off at the top. */
+        min-height: 100%;
+        margin: 0 auto;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+        padding: 40px 0;
+        font-family: 'Arial', sans-serif;
+      }
     </style>
   </head>
 
